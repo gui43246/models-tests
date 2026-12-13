@@ -16,7 +16,7 @@
             <h1 id="nomeCampanha">[Nome da campanha]</h1>
             <div id="localAtual" class="local">Clareira do Rio</div>
         </div>
-        <a href="#" class="btn-voltar">Voltar às campanhas</a>
+        <a href="#" class="btn-voltar"><span aria-hidden="true">←</span> Voltar às campanhas</a>
     </header>
 
     <main class="grade">
@@ -63,7 +63,7 @@
                     </g>
                 </svg>
                 <div class="etiquetas-cena">
-                    <span><span aria-hidden="true">⌖</span> Mata fechada</span>
+                    <span class="etiqueta-ativa"><span aria-hidden="true">⌖</span> Mata fechada</span>
                     <span class="etiqueta-alerta"><span aria-hidden="true">✦</span> Sinais da Praga</span>
                 </div>
             </div>
@@ -88,13 +88,15 @@
                     </button>
                     <p id="resultadoDado" class="resultado-dado" aria-live="polite">Clique no dado para rolar</p>
                     <button type="submit" id="btnEnviar" class="btn-enviar">Enviar ação <span aria-hidden="true">↗</span></button>
+                    <p id="feedbackEnvio" class="feedback-envio" role="status" aria-live="polite"></p>
                 </div>
             </form>
         </section>
 
         <aside class="lateral">
             <section class="painel ficha" aria-label="Personagem">
-                <div class="ficha-cabecalho"><div><p class="rotulo">Sua ficha</p><h2 id="personagemNome">Bongo “Chulé”</h2></div><span class="nivel">Nível 1</span></div>
+                <div class="ficha-cabecalho"><div><p class="rotulo">Sua ficha</p><h2 id="personagemNome">Bongo “Chulé”</h2></div><span class="nivel">Nível 1</span><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoFicha" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoFicha" class="conteudo-recolhivel">
                 <div class="identidade" aria-label="Identidade do personagem">
                     <span id="pelagem">Pelagem marrom</span><span id="oficio">Lutador</span><span id="defeito">Cheiro de Pântano</span>
                 </div>
@@ -123,19 +125,20 @@
                 <div class="atributos" aria-label="Atributos">
                     <span>Garra <b id="atributoGarra">+3</b></span><span>Manha <b id="atributoManha">+1</b></span><span>Pulo <b id="atributoPulo">+3</b></span><span>Acaso <b id="atributoAcaso">+1</b></span>
                 </div>
+                </div>
             </section>
 
             <section class="painel inventario" aria-label="Mochila">
-                <div class="painel-titulo"><h2 class="rotulo">Mochila</h2><span aria-hidden="true">⌑</span></div>
-                <div id="listaInventario" class="lista-inventario"><p class="inventario-vazio">Mochila vazia</p></div>
+                <div class="painel-titulo"><h2 class="rotulo">Mochila</h2><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoMochila" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoMochila" class="conteudo-recolhivel"><div id="listaInventario" class="lista-inventario"><p class="inventario-vazio">Mochila vazia</p></div></div>
             </section>
 
             <section class="painel inimigos" aria-label="Ameaças próximas">
-                <div class="painel-titulo"><h2 class="rotulo">Ameaças próximas</h2><span aria-hidden="true">⚠</span></div>
-                <div id="listaInimigos">
+                <div class="painel-titulo"><h2 class="rotulo">Ameaças próximas</h2><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoAmeacas" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
+                <div id="conteudoAmeacas" class="conteudo-recolhivel"><div id="listaInimigos">
                     <div class="inimigo"><span class="inimigo-nome">Rato selvagem</span><span class="inimigo-estado">4/4 corações</span></div>
                     <div class="inimigo"><span class="inimigo-nome">Cobra-d’água</span><span class="inimigo-estado">5/5 corações</span></div>
-                </div>
+                </div></div>
             </section>
         </aside>
     </main>

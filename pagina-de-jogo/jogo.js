@@ -21,7 +21,7 @@ const $ = (id) => document.getElementById(id);
 
 const el = {
     form: $('formAcao'), input: $('inputAcao'), aviso: $('aviso'), btnEnviar: $('btnEnviar'),
-    dado: $('dado'), dadoFallback: $('dadoFallback'), resultadoDado: $('resultadoDado'),
+    dado: $('dado'), dadoFallback: $('dadoFallback'), resultadoDado: $('resultadoDado'), feedback: $('feedbackEnvio'),
     narracao: $('narracao'), local: $('localAtual'), nomePersonagem: $('personagemNome'),
     barraCoracoes: $('barraCoracoes'), valorCoracoes: $('valorCoracoes'),
     barraInfeccao: $('barraInfeccao'), valorInfeccao: $('valorInfeccao'),
@@ -109,11 +109,17 @@ function mostrarInventario(itens) {
 }
 
 function mostrarInimigos(lista) {
-    el.inimigos.replaceChildren(...lista.map((i) => {
+    el.inimigos.replaceChildren(...lista.map((i, indice) => {
         const c = i.coracoes;
         const estado = c && typeof c === 'object' ? `${c.atual}/${c.maximo} corações` : (i.estado || '');
-        return linha('inimigo', span(textoHumano(i.nome), 'inimigo-nome'), span(estado, 'inimigo-estado'));
+        return linha(`inimigo${indice === 0 ? ' alvo-atual' : ''}`, span(textoHumano(i.nome), 'inimigo-nome'), span(estado, 'inimigo-estado'));
     }));
+}
+
+function atualizarComTransicao(elemento, texto) {
+    elemento.classList.remove('atualizado');
+    elemento.textContent = texto;
+    requestAnimationFrame(() => elemento.classList.add('atualizado'));
 }
 
 function mostrarPersonagem(p) {
@@ -146,8 +152,8 @@ function mostrarPersonagem(p) {
 }
 
 function mostrarResposta(dados) {
-    if (dados.narracao !== undefined) el.narracao.textContent = dados.narracao;
-    if (dados.local_atual !== undefined) el.local.textContent = dados.local_atual;
+    if (dados.narracao !== undefined) atualizarComTransicao(el.narracao, dados.narracao);
+    if (dados.local_atual !== undefined) atualizarComTransicao(el.local, dados.local_atual);
     if (dados.personagem) mostrarPersonagem(dados.personagem);
     if (Array.isArray(dados.inimigos)) mostrarInimigos(dados.inimigos);
 }
@@ -414,6 +420,10 @@ el.form.addEventListener('submit', async (evento) => {
     try {
         const dados = await enviarParaServidor({ campanha_id: campanhaId, acao, rolagem: ultimaRolagem });
         mostrarResposta(dados);
+        el.feedback.textContent = '✓ Ação enviada';
+        el.feedback.classList.add('visivel');
+        window.clearTimeout(el.feedbackTimer);
+        el.feedbackTimer = window.setTimeout(() => el.feedback.classList.remove('visivel'), 2600);
         el.input.value = '';
         ultimaRolagem = null;
         el.resultadoDado.textContent = TEXTO_DADO;
@@ -425,7 +435,37 @@ el.form.addEventListener('submit', async (evento) => {
     }
 });
 
+el.input.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter' && !evento.shiftKey && !evento.isComposing) {
+        evento.preventDefault();
+        el.form.requestSubmit();
+    }
+});
+
+document.querySelectorAll('.controle-painel').forEach((botao) => {
+    botao.addEventListener('click', () => {
+        const conteudo = document.getElementById(botao.getAttribute('aria-controls'));
+        const expandido = botao.getAttribute('aria-expanded') === 'true';
+        botao.setAttribute('aria-expanded', String(!expandido));
+        botao.setAttribute('aria-label', expandido ? 'Expandir seção' : 'Minimizar seção');
+        botao.title = expandido ? 'Expandir seção' : 'Minimizar seção';
+        botao.textContent = expandido ? '+' : '−';
+        conteudo.classList.toggle('recolhido', expandido);
+        if (botao.closest('.ficha')) conteudo.hidden = expandido;
+    });
+});
+
 el.dado.addEventListener('click', rolarDado);
+
+let quadroParallax = 0;
+window.addEventListener('scroll', () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || quadroParallax) return;
+    quadroParallax = window.requestAnimationFrame(() => {
+        const deslocamento = Math.max(-8, Math.min(8, window.scrollY * -0.018));
+        document.querySelector('.arte-cena')?.style.setProperty('--parallax-y', `${deslocamento}px`);
+        quadroParallax = 0;
+    });
+}, { passive: true });
 
 try {
     dado3d = criarDado3D();
