@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./jogo.css">
 </head>
 <!-- No Django: preencha data-campanha-id e data-url-acao na instância da campanha. -->
-<body data-campanha-id="" data-url-acao="">
+<body data-campanha-id="" data-url-acao="" data-ambiente="floresta">
     <header class="topo">
         <span class="marca"><span class="marca-simbolo" aria-hidden="true">✦</span> O Último Lançamento</span>
         <div class="campanha">
@@ -34,11 +34,6 @@
                             <stop offset=".48" stop-color="#f4d879" stop-opacity=".64"/>
                             <stop offset="1" stop-color="#f4d879" stop-opacity="0"/>
                         </radialGradient>
-                        <linearGradient id="neblina" x1="0" y1="0" x2="1" y2="0">
-                            <stop stop-color="#e8a0b0" stop-opacity="0"/>
-                            <stop offset=".5" stop-color="#e8a0b0" stop-opacity=".23"/>
-                            <stop offset="1" stop-color="#e8a0b0" stop-opacity="0"/>
-                        </linearGradient>
                     </defs>
                     <rect width="1200" height="420" fill="url(#ceu)"/>
                     <circle cx="830" cy="114" r="112" fill="url(#lua)"/>
@@ -57,11 +52,8 @@
                     <g fill="#a9a36a" opacity=".72">
                         <circle cx="510" cy="351" r="5"/><circle cx="523" cy="345" r="4"/><circle cx="540" cy="354" r="4"/><circle cx="555" cy="350" r="3"/>
                     </g>
-                    <path d="M0 242 Q210 205 402 246 T798 239 T1200 224 V294 Q982 314 778 296 T380 301 T0 300Z" fill="url(#neblina)"/>
-                    <g fill="#bd7e8d" opacity=".8">
-                        <circle cx="678" cy="251" r="3"/><circle cx="695" cy="244" r="2"/><circle cx="714" cy="256" r="2.5"/><circle cx="740" cy="238" r="2"/><circle cx="762" cy="251" r="3"/>
-                    </g>
                 </svg>
+                <canvas id="particulasCena" class="particulas-cena" aria-hidden="true"></canvas>
                 <div class="etiquetas-cena">
                     <span class="etiqueta-ativa"><span aria-hidden="true">⌖</span> Mata fechada</span>
                     <span class="etiqueta-alerta"><span aria-hidden="true">✦</span> Sinais da Praga</span>
@@ -69,7 +61,7 @@
             </div>
             <div class="narrador">
                 <div class="narrador-topo"><span class="selo-narrador" aria-hidden="true">✦</span><p class="rotulo">O Narrador</p><span class="linha-ornamental" aria-hidden="true"></span></div>
-                <p id="narracao" class="narracao" aria-live="polite">A neblina se arrasta entre as raízes. Pegadas pequenas cruzam a clareira, e uma mancha rosada pulsa no tronco caído. O rato selvagem está por perto.</p>
+                <p id="narracao" class="narracao" aria-live="polite">A luz da lua corta a clareira. Pegadas pequenas cruzam as raízes, e uma mancha rosada pulsa no tronco caído. O rato selvagem está por perto.</p>
                 <div class="objetivo-cena"><span class="objetivo-icone" aria-hidden="true">◈</span><span><strong>Objetivo da cena</strong><br>Derrotar o rato selvagem</span></div>
             </div>
         </section>
@@ -85,6 +77,7 @@
                     <button type="button" id="dado" class="dado-3d" aria-label="Rolar o dado d20">
                         <span id="dadoFallback" class="dado-fallback" aria-hidden="true">20</span>
                         <canvas hidden aria-hidden="true"></canvas>
+                        <span id="explosaoCritica" class="explosao-critica" aria-hidden="true"></span>
                     </button>
                     <p id="resultadoDado" class="resultado-dado" aria-live="polite">Clique no dado para rolar</p>
                     <button type="submit" id="btnEnviar" class="btn-enviar">Enviar ação <span aria-hidden="true">↗</span></button>
@@ -136,7 +129,7 @@
             <section class="painel inimigos" aria-label="Ameaças próximas">
                 <div class="painel-titulo"><h2 class="rotulo">Ameaças próximas</h2><button class="controle-painel" type="button" aria-expanded="true" aria-controls="conteudoAmeacas" title="Minimizar seção" aria-label="Minimizar seção">−</button></div>
                 <div id="conteudoAmeacas" class="conteudo-recolhivel"><div id="listaInimigos">
-                    <div class="inimigo"><span class="inimigo-nome">Rato selvagem</span><span class="inimigo-estado">4/4 corações</span></div>
+                    <div class="inimigo alvo-atual"><span class="inimigo-nome">Rato selvagem</span><span class="inimigo-estado">4/4 corações</span></div>
                     <div class="inimigo"><span class="inimigo-nome">Cobra-d’água</span><span class="inimigo-estado">5/5 corações</span></div>
                 </div></div>
             </section>

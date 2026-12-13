@@ -5,7 +5,7 @@
  * O endpoint vem de data-url-acao no <body> e o id da campanha de data-campanha-id.
  * Envia (POST JSON):  { "campanha_id": 1, "acao": "texto", "rolagem": 14 }   // rolagem = null se não rolou
  * Espera (tudo opcional):
- *   { "narracao": "", "local_atual": "",
+ *   { "narracao": "", "local_atual": "", "ambiente": "floresta|pantano|caverna|ruinas",
  *     "personagem": { "nome": "", "coracoes": {"atual": 6, "maximo": 6}, "infeccao": {"atual": 0, "maximo": 5},
  *                     "equipamento": "", "condicao": "", "tecnica": "", "pelagem_id": "", "oficio_id": "",
  *                     "defeito_id": "", "atributos": {"garra": 3, "manha": 1, "pulo": 3, "acaso": 1},
@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
     form: $('formAcao'), input: $('inputAcao'), aviso: $('aviso'), btnEnviar: $('btnEnviar'),
     dado: $('dado'), dadoFallback: $('dadoFallback'), resultadoDado: $('resultadoDado'), feedback: $('feedbackEnvio'),
+    particulasCena: $('particulasCena'), explosaoCritica: $('explosaoCritica'),
     narracao: $('narracao'), local: $('localAtual'), nomePersonagem: $('personagemNome'),
     barraCoracoes: $('barraCoracoes'), valorCoracoes: $('valorCoracoes'),
     barraInfeccao: $('barraInfeccao'), valorInfeccao: $('valorInfeccao'),
@@ -75,6 +76,7 @@ function definirMedidor(barra, texto, valor, maximoPadrao) {
     const objeto = typeof valor === 'object';
     const maximo = Math.max(1, (objeto && Number(valor.maximo)) || maximoPadrao);
     const atual = Math.max(0, Math.min(maximo, Number(objeto ? valor.atual : valor) || 0));
+    const anterior = Number(barra.getAttribute('aria-valuenow'));
     barra.setAttribute('aria-valuemax', maximo);
     barra.setAttribute('aria-valuenow', atual);
     barra.querySelectorAll('.segmento').forEach((s, i) => {
@@ -82,6 +84,12 @@ function definirMedidor(barra, texto, valor, maximoPadrao) {
         s.classList.toggle('ativo', i < atual);
     });
     texto.textContent = `${atual}/${maximo}`;
+    if (Number.isFinite(anterior) && anterior !== atual) {
+        barra.classList.remove('mudando');
+        requestAnimationFrame(() => barra.classList.add('mudando'));
+        window.clearTimeout(barra.pulsoTimer);
+        barra.pulsoTimer = window.setTimeout(() => barra.classList.remove('mudando'), 900);
+    }
 }
 
 function linha(classe, ...filhos) {
@@ -112,7 +120,9 @@ function mostrarInimigos(lista) {
     el.inimigos.replaceChildren(...lista.map((i, indice) => {
         const c = i.coracoes;
         const estado = c && typeof c === 'object' ? `${c.atual}/${c.maximo} corações` : (i.estado || '');
-        return linha(`inimigo${indice === 0 ? ' alvo-atual' : ''}`, span(textoHumano(i.nome), 'inimigo-nome'), span(estado, 'inimigo-estado'));
+        const vidaAtual = Number(c && typeof c === 'object' ? c.atual : c);
+        const critico = i.critico === true || (Number.isFinite(vidaAtual) && vidaAtual <= 1);
+        return linha(`inimigo${indice === 0 ? ' alvo-atual' : ''}${critico ? ' ameaca-critica' : ''}`, span(textoHumano(i.nome), 'inimigo-nome'), span(estado, 'inimigo-estado'));
     }));
 }
 
@@ -156,6 +166,90 @@ function mostrarResposta(dados) {
     if (dados.local_atual !== undefined) atualizarComTransicao(el.local, dados.local_atual);
     if (dados.personagem) mostrarPersonagem(dados.personagem);
     if (Array.isArray(dados.inimigos)) mostrarInimigos(dados.inimigos);
+    const ambiente = dados.ambiente ?? dados.tipo_ambiente ?? dados.environment;
+    if (ambiente !== undefined) configurarAtmosfera(ambiente);
+}
+
+/* Atmosfera: partículas genéricas com cor e movimento recebidos do estado da cena. */
+const PERFIS_AMBIENTE = {
+    floresta: { cor: '244, 216, 121', vx: -.08, vy: -.16, velocidade: .7 },
+    pantano: { cor: '164, 199, 137', vx: .1, vy: -.08, velocidade: .55 },
+    caverna: { cor: '175, 194, 221', vx: .04, vy: -.12, velocidade: .38 },
+    ruinas: { cor: '220, 177, 126', vx: -.12, vy: -.1, velocidade: .62 },
+};
+const contextoParticulas = el.particulasCena?.getContext('2d');
+let perfilParticulas = PERFIS_AMBIENTE.floresta;
+let particulas = [];
+let quadroParticulas = 0;
+
+function nomeAmbiente(valor) {
+    const cru = typeof valor === 'object' && valor ? (valor.ambiente ?? valor.tipo ?? valor.nome ?? valor.id) : valor;
+    return String(cru || 'floresta').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replaceAll(' ', '_');
+}
+
+function configurarAtmosfera(valor) {
+    const ambiente = nomeAmbiente(valor);
+    perfilParticulas = PERFIS_AMBIENTE[ambiente] || { cor: '232, 223, 198', vx: -.04, vy: -.12, velocidade: .45 };
+    document.body.dataset.ambiente = ambiente;
+    el.particulasCena?.parentElement.style.setProperty('--cor-atmosfera', `rgba(${perfilParticulas.cor}, .11)`);
+    if (el.particulasCena) el.particulasCena.dataset.ambiente = ambiente;
+    redimensionarParticulas();
+    desenharParticulas();
+    animarParticulas();
+}
+
+function redimensionarParticulas() {
+    const canvas = el.particulasCena;
+    if (!canvas || !contextoParticulas) return;
+    const largura = canvas.clientWidth;
+    const altura = canvas.clientHeight;
+    if (!largura || !altura) return;
+    const escala = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(largura * escala);
+    canvas.height = Math.round(altura * escala);
+    contextoParticulas.setTransform(escala, 0, 0, escala, 0, 0);
+    const total = Math.max(18, Math.min(42, Math.round(largura * altura / 6500)));
+    particulas = Array.from({ length: total }, () => ({
+        x: Math.random() * largura, y: Math.random() * altura,
+        r: .7 + Math.random() * 1.8, fase: Math.random() * Math.PI * 2,
+        vx: (Math.random() - .5) * .12 + perfilParticulas.vx,
+        vy: (Math.random() - .5) * .12 + perfilParticulas.vy,
+    }));
+}
+
+function desenharParticulas() {
+    if (!contextoParticulas || !el.particulasCena) return;
+    const canvas = el.particulasCena;
+    const largura = canvas.clientWidth, altura = canvas.clientHeight;
+    contextoParticulas.clearRect(0, 0, largura, altura);
+    particulas.forEach((p) => {
+        p.fase += .025 * perfilParticulas.velocidade;
+        p.x += p.vx * perfilParticulas.velocidade;
+        p.y += p.vy * perfilParticulas.velocidade;
+        if (p.x < -4) p.x = largura + 4;
+        if (p.x > largura + 4) p.x = -4;
+        if (p.y < -4) p.y = altura + 4;
+        if (p.y > altura + 4) p.y = -4;
+        const brilho = .16 + (Math.sin(p.fase) + 1) * .19;
+        contextoParticulas.beginPath();
+        contextoParticulas.fillStyle = `rgba(${perfilParticulas.cor}, ${brilho})`;
+        contextoParticulas.shadowColor = `rgba(${perfilParticulas.cor}, .45)`;
+        contextoParticulas.shadowBlur = p.r * 3;
+        contextoParticulas.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        contextoParticulas.fill();
+    });
+}
+
+function animarParticulas() {
+    if (quadroParticulas || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const quadro = () => {
+        quadroParticulas = 0;
+        desenharParticulas();
+        if (!document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            quadroParticulas = window.requestAnimationFrame(quadro);
+        }
+    };
+    quadroParticulas = window.requestAnimationFrame(quadro);
 }
 
 /* ==========================================================================
@@ -167,6 +261,28 @@ let dado3d = null;          // preenchido por criarDado3D(); null = usa o dado s
 let ultimaRolagem = null;
 let rolando = false;
 let enviando = false;
+
+function limparCritico() {
+    el.dado.classList.remove('critico');
+    el.form.closest('.acao')?.classList.remove('critico');
+    el.resultadoDado.classList.remove('critico');
+    el.explosaoCritica.replaceChildren();
+}
+
+function mostrarCritico() {
+    el.dado.classList.add('critico');
+    el.form.closest('.acao')?.classList.add('critico');
+    el.resultadoDado.classList.add('critico');
+    el.explosaoCritica.replaceChildren(...Array.from({ length: 22 }, (_, indice) => {
+        const particula = document.createElement('i');
+        const angulo = (Math.PI * 2 * indice) / 22 + Math.random() * .16;
+        const distancia = 34 + Math.random() * 45;
+        particula.style.setProperty('--dx', `${Math.cos(angulo) * distancia}px`);
+        particula.style.setProperty('--dy', `${Math.sin(angulo) * distancia}px`);
+        return particula;
+    }));
+    window.setTimeout(limparCritico, 1050);
+}
 
 function sortearD20() {
     const buf = new Uint32Array(1);
@@ -182,6 +298,7 @@ function atualizarBotoes() {
 
 function rolarDado() {
     if (rolando || enviando) return;
+    limparCritico();
     rolando = true;
     atualizarBotoes();
     el.dado.classList.add('rolando');
@@ -192,7 +309,16 @@ function rolarDado() {
     const terminar = () => {
         ultimaRolagem = numero;
         el.dadoFallback.textContent = String(numero);
-        el.resultadoDado.textContent = `Resultado: ${numero}`;
+        if (numero === 20) {
+            el.resultadoDado.textContent = 'CRÍTICO! 20';
+            if (!reduzir) mostrarCritico();
+            else {
+                el.dado.classList.add('critico');
+                el.resultadoDado.classList.add('critico');
+            }
+        } else {
+            el.resultadoDado.textContent = `Resultado: ${numero}`;
+        }
         el.dado.classList.remove('rolando');
         rolando = false;
         atualizarBotoes();
@@ -466,6 +592,22 @@ window.addEventListener('scroll', () => {
         quadroParallax = 0;
     });
 }, { passive: true });
+
+const movimentoAmbiente = window.matchMedia('(prefers-reduced-motion: reduce)');
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && quadroParticulas) {
+        window.cancelAnimationFrame(quadroParticulas);
+        quadroParticulas = 0;
+    } else animarParticulas();
+});
+movimentoAmbiente.addEventListener('change', () => {
+    if (movimentoAmbiente.matches && quadroParticulas) {
+        window.cancelAnimationFrame(quadroParticulas);
+        quadroParticulas = 0;
+    } else animarParticulas();
+});
+new ResizeObserver(() => { redimensionarParticulas(); desenharParticulas(); }).observe(document.querySelector('.arte-cena'));
+configurarAtmosfera(document.body.dataset.ambiente || 'floresta');
 
 try {
     dado3d = criarDado3D();
